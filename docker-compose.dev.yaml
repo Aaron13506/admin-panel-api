@@ -1,0 +1,138 @@
+#####
+##### THIS FILE IS FOR LOCAL ENVIROMENT WITH APP IN DEVELOPMENT MODE
+#####
+
+### Networks
+###
+### Subnet        172.19.5.0/27 (Primer Bloque en la 172.19.5.0/27)
+### Usable hosts  172.19.5.1 - 172.19.5.30
+### Broadcast     172.19.5.31
+networks:
+  sportsbook-live-backend_slnetwork:
+    external: true
+
+###
+### Servicios que estarán ejecutándose para levantar el API Nest JS
+###
+### 1 - App NestJS over Node 22.13.0
+### 2 - PostgreSql para la base de datos
+### 3 - PgAdmin para administrar la base de datos
+### 4 - NATS system queue
+### 5 - Nginx para servir la app bajo el dominio local.sportbook.live.api.com
+###
+
+services:  
+
+  ###
+  ### 1 - App NestJS Node 18
+  ###
+  api-application:
+    image: node:22.13.0
+    restart: always
+    container_name: api-application
+    working_dir: /app
+    volumes:  
+      - ./:/app
+    # ports:
+    #   - "3000:3000"
+    # command: sh -c "yarn install && yarn run start:dev"
+    command: >
+        sh -c "git config --global --add safe.directory /app &&
+        npx prisma migrate deploy && 
+        npx prisma generate && 
+        yarn run start:dev"
+    # command: [ "tail", "-f", "/dev/null" ]
+    depends_on:
+        - api-pg-database
+        - api-nats-server
+    networks:
+      - sportsbook-live-backend_slnetwork
+
+  ###
+  ### 2 - PostgreSql para la base de datos
+  ###
+  api-pg-database:  
+    image: postgres:latest
+    restart: always
+    container_name: api-pg-database 
+    environment:  
+        POSTGRES_DB: ${POSTGRES_DB}
+        POSTGRES_PORT: ${POSTGRES_PORT}
+        POSTGRES_USER: ${POSTGRES_USER}
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:  
+        - ${POSTGRESQL_DATA}/db_data/:/var/lib/postgresql/data
+    networks:
+        - sportsbook-live-backend_slnetwork 
+    deploy:
+        resources:
+            limits:
+                cpus: "2"
+                memory: 2048M
+  
+  ###
+  ### 3 - PgAdmin para administrar la base de datos
+  ###
+  api-pg-pgadmin:
+    image: 'dpage/pgadmin4'
+    restart: always
+    container_name: api-pg-pgadmin
+    environment:
+        - PGADMIN_DEFAULT_EMAIL=${PGADMIN_DEFAULT_EMAIL}
+        - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_DEFAULT_PASSWORD}
+    networks:
+        - sportsbook-live-backend_slnetwork
+    user: root
+    volumes:
+        - ./pgadmin/pgadmin/data:/var/lib/pgadmin
+        - ./pgadmin/servers.json:/pgadmin4/servers.json
+    ports:
+        - "8088:80"
+    depends_on:
+        - api-pg-database
+    deploy:
+        resources:
+            limits:
+                cpus: "1"
+                memory: 512M
+  
+  ###
+  ### 4 - NATS
+  ###
+  api-nats-server:
+    image: 'nats:latest'
+    restart: always
+    container_name: api-nats-server
+    networks:
+        - sportsbook-live-backend_slnetwork
+    ports:
+        - "4222:4222"
+        # - "6222:6222"
+        # - "8222:8222"
+    deploy:
+        resources:
+            limits:
+                cpus: "1"
+                memory: 128M
+
+  ###
+  ### 5 - Nginx para servir la app bajo el dominio local.sportbook.live.api.com
+  ###
+  api-webserver:
+    image: 'nginx:latest'
+    restart: always
+    container_name: api-webserver
+    volumes:
+        - './nginx/dev/:/srv/ssl/'
+        - './nginx/dev/sportbook-live-api.conf:/etc/nginx/conf.d/default.conf'
+    depends_on:
+        - api-application
+    ports:
+        - '443:443'
+    networks:
+        - sportsbook-live-backend_slnetwork
+    deploy:
+        resources:
+            limits:
+                cpus: "1"
+                memory: 1G

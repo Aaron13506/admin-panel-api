@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json.schemastore.org/nest-cli",
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "apps/sportsbook-live-api/src",
+  "compilerOptions": {
+    "deleteOutDir": true,
+    "webpack": true,
+    "tsConfigPath": "apps/sportsbook-live-api/tsconfig.app.json"
+  },
+  "monorepo": true,
+  "root": "apps/sportsbook-live-api",
+  "projects": {
+    "sportsbook-live-api": {
+      "type": "application",
+      "root": "apps/sportsbook-live-api",
+      "entryFile": "main",
+      "sourceRoot": "apps/sportsbook-live-api/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/sportsbook-live-api/tsconfig.app.json"
+      }
+    },
+    "gateway": {
+      "type": "application",
+      "root": "apps/gateway",
+      "entryFile": "main",
+      "sourceRoot": "apps/gateway/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/gateway/tsconfig.app.json"
+      }
+    },
+    "auth": {
+      "type": "application",
+      "root": "apps/login",
+      "entryFile": "main",
+      "sourceRoot": "apps/login/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/login/tsconfig.app.json"
+      }
+    },
+    "mongo": {
+      "type": "library",
+      "root": "libs/mongo",
+      "entryFile": "index",
+      "sourceRoot": "libs/mongo/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/mongo/tsconfig.lib.json"
+      }
+    },
+    "sql": {
+      "type": "library",
+      "root": "libs/sql",
+      "entryFile": "index",
+      "sourceRoot": "libs/sql/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/sql/tsconfig.lib.json"
+      }
+    },
+    "coin": {
+      "type": "application",
+      "root": "apps/coin",
+      "entryFile": "main",
+      "sourceRoot": "apps/coin/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/coin/tsconfig.app.json"
+      }
+    },
+    "clients": {
+      "type": "application",
+      "root": "apps/clients",
+      "entryFile": "main",
+      "sourceRoot": "apps/clients/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/clients/tsconfig.app.json"
+      }
+    },
+    "users": {
+      "type": "application",
+      "root": "apps/users",
+      "entryFile": "main",
+      "sourceRoot": "apps/users/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/users/tsconfig.app.json"
+      }
+    },
+    "clients-coin": {
+      "type": "application",
+      "root": "apps/clients-coin",
+      "entryFile": "main",
+      "sourceRoot": "apps/clients-coin/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/clients-coin/tsconfig.app.json"
+      }
+    },
+    "nats": {
+      "type": "library",
+      "root": "libs/nats",
+      "entryFile": "index",
+      "sourceRoot": "libs/nats/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/nats/tsconfig.lib.json"
+      }
+    },
+    "historical": {
+      "type": "application",
+      "root": "apps/historical",
+      "entryFile": "main",
+      "sourceRoot": "apps/historical/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/historical/tsconfig.app.json"
+      }
+    },
+    "events": {
+      "type": "application",
+      "root": "apps/events",
+      "entryFile": "main",
+      "sourceRoot": "apps/events/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/events/tsconfig.app.json"
+      }
+    },
+    "roles": {
+      "type": "application",
+      "root": "apps/roles",
+      "entryFile": "main",
+      "sourceRoot": "apps/roles/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/roles/tsconfig.app.json"
+      }
+    },
+    "permissions": {
+      "type": "application",
+      "root": "apps/permissions",
+      "entryFile": "main",
+      "sourceRoot": "apps/permissions/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/permissions/tsconfig.app.json"
+      }
+    },
+    "sports": {
+      "type": "application",
+      "root": "apps/sports",
+      "entryFile": "main",
+      "sourceRoot": "apps/sports/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/sports/tsconfig.app.json"
+      }
+    },
+    "league": {
+      "type": "application",
+      "root": "apps/league",
+      "entryFile": "main",
+      "sourceRoot": "apps/league/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/league/tsconfig.app.json"
+      }
+    },
+    "providers": {
+      "type": "application",
+      "root": "apps/providers",
+      "entryFile": "main",
+      "sourceRoot": "apps/providers/src",
+      "compilerOptions": {
+        "tsConfigPath": "apps/providers/tsconfig.app.json"
+      }
+    }
+  }
+}

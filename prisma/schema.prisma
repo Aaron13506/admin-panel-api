@@ -1,0 +1,596 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+// Please don't touch this configuration segment
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum userStatus {
+  Active
+  Inactive
+}
+
+/**
+ * User model
+ * + Email
+ * + Name
+ */
+model User {
+  id       Int        @id @default(autoincrement())
+  email    String     @unique
+  name     String?
+  password String
+  country  String
+  status   userStatus @default(Active)
+  roleId   String?    @map("role_id")
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @default(now()) @db.Timestamptz(6)
+
+  role Role? @relation(fields: [roleId], references: [id])
+
+  givenPermissions   AuditPermission[] @relation("GivenPermissions")
+  receivedPermission AuditPermission[] @relation("ReceivedPermissions")
+  File               File[]
+}
+
+/**
+ * Currency model
+ * + Uid (Uuid)
+ * + Name (Max 100)
+ * + Prefix (Max 3)
+ * + Status (Active or not)
+ */
+model Currency {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  name   String   @db.VarChar(100)
+  prefix String   @unique @db.VarChar(3)
+  status Boolean? @default(true)
+
+  clientCurrencies ClientCurrency[] // Reverse of One To many Relation with Client
+  clientUser       ClientUser[] // Reverse of One To many Relation with ClientUser
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * Client model
+ * + Uid (Uuid)
+ * + Name (Max 100)
+ * + Status (Active or not)
+ * + Token (For client authentication)
+ * + Timezone
+ * + ClientProfile (For additional client config)
+ */
+model Client {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  name     String   @unique @db.VarChar(100)
+  status   Boolean? @default(true)
+  token    String   @db.VarChar(100)
+  timezone String   @default("UTC") @db.VarChar(50)
+
+  profile            ClientProfile?  @relation("ClientProfile")
+  inherited_profiles ClientProfile[] @relation("ProfileInheritsFrom")
+
+  clientCurrencies ClientCurrency[] // One client must have many currencies (One To Many)
+  clientUsers      ClientUser[] // One client must have many users (One To Many)
+
+  // Opposite relation with ClientUserSession (One client must have many users sessions)
+  user_sessions ClientUserSession[]
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+// Define Achievement format options
+enum AchievementsFormat {
+  DECIMAL
+  AMERICAN
+}
+
+enum clientTypeEnum {
+  Online
+  BoxOffice
+}
+
+/**
+ * Client ClientProfile
+ * + ClientId (Related client id)
+ * + Clients (Relation with clients model)
+ * + Link For Validate
+ * + Link For Balance
+ * + Link For Credit
+ * + Link For Debit
+ * + Achievement format
+ * + Template name
+ * + Type (Online, BoxOffice)
+ */
+model ClientProfile {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  // One To One Relation with Client
+  client_id Int    @unique
+  client    Client @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, name: "ClientProfile")
+
+  validate_link String  @db.VarChar(255)
+  balance_link  String? @db.VarChar(255)
+  credit_link   String? @db.VarChar(255)
+  debit_link    String? @db.VarChar(255)
+
+  achievement_format AchievementsFormat @default(DECIMAL)
+  type               clientTypeEnum     @default(Online)
+
+  template String @default("") @db.VarChar(255)
+  theme    String @default("") @db.VarChar(255)
+
+  // One To One Relation with Client from which it inherits its configuration
+  inherits_from_id Int?
+  inherits_from    Client? @relation("ProfileInheritsFrom", fields: [inherits_from_id], references: [id])
+
+  // One client must have relation with some sports
+  sportsUids Json?
+
+  // One client must have relation with some bettypes
+  bettypesUids Json?
+
+  // Max of odds for ticket
+  max_odds Int @default(20)
+
+  // Outcomes combinations
+  combinations Json? // JSON to store combinations of outcomes
+
+  // The required information for make a bet for non session users
+  ticket_users_info Json?
+
+  //leagues config by client
+  leaguesPromoted String[]
+
+  leagueGroup LeagueGroupByClient[]
+
+  banner BannerByClient[]
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@index([inherits_from_id])
+}
+
+/**
+ * Client ClientCurrency
+ * + ClientId (Related client id)
+ * + Client (Relation with clients model)
+ * + CurrencyId (Related currency id)
+ * + Currency (Relation with currency model)
+ * + Main (true or false)
+ * + Status (Active or not)
+ */
+model ClientCurrency {
+  id Int @id @default(autoincrement())
+
+  // Many To Many Relation with Client
+  client_id Int
+  client    Client @relation(fields: [client_id], references: [id])
+
+  // Many To Many Relation with Currency
+  currency_id Int
+  currency    Currency @relation(fields: [currency_id], references: [id])
+
+  main   Boolean? @default(false)
+  status Boolean? @default(true)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * Client ClientUser
+ * + Username
+ * + Token
+ * + Status (Active or not)
+ * + ClientId (Related client id)
+ * + Client (Relation with clients model)
+ */
+model ClientUser {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  username String   @db.VarChar(100)
+  email    String   @db.VarChar(100)
+  token    String   @db.VarChar(100)
+  status   Boolean? @default(true)
+  type     String?
+
+  // One To Many Relation with Client (One client must have many users)
+  client_id Int
+  client    Client @relation(fields: [client_id], references: [id])
+
+  // One To One Relation with Currency (One clientUser belongs to a currency)
+  currency_id Int
+  currency    Currency @relation(fields: [currency_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  // Opposite relation with ClientUserSession (One user must have many sessions)
+  user_sessions ClientUserSession[]
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+
+  bets          Bet[] // One client user can have many bets
+  temporarybets TemporaryBet[] // One client user can have many temporary bets
+
+  @@unique([email, client_id])
+}
+
+/**
+ * Client ClientUserSession
+ * Represents a user session for a client user
+ * + uid
+ * + Token
+ * + Expires_at (3 hours)
+ * + ClientUserId (Related client user id)
+ * + ClientUser (Relation with client user model)
+ * + ClientId (Related client id)
+ * + Client (Relation with client model)
+ * + Created_at
+ */
+model ClientUserSession {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  expires_at DateTime
+  token      String   @db.VarChar(100)
+
+  // Many To One Relation with ClientUser
+  client_user_id Int
+  clientUser     ClientUser @relation(fields: [client_user_id], references: [id])
+
+  // Many To One Relation with Client
+  client_id Int
+  client    Client @relation(fields: [client_id], references: [id])
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * HistoryActions
+ * Represents an action on the app
+ * + id
+ * + OperationType Operation (Clients list, new client, update client, delete client, ...)
+ * + Details
+ * + Model related fields (Type and id)
+ * + Created_at
+ */
+model HistoryActions {
+  id Int @id @default(autoincrement())
+
+  operation_type String @db.VarChar(100) // Operation or action
+
+  // JSON para specific details
+  details String?
+
+  observations String? // For extra specifications
+  extra_data   Json?
+
+  // Relation with the model object
+  model_type String?
+  model_id   Int?
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model Role {
+  id          String   @id @unique @default(uuid())
+  name        String   @unique
+  description String
+  type        String
+  status      Boolean? @default(true)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @updatedAt
+
+  User           User[]
+  permissions    Permissions[]
+  RolePermission AuditPermission[]
+
+  @@map("role")
+}
+
+model Permissions {
+  id          String   @id @unique @default(uuid())
+  name        String   @unique
+  description String
+  status      Boolean? @default(true)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @updatedAt
+
+  roles          Role[]
+  RolePermission AuditPermission[]
+
+  @@map("permissions")
+}
+
+model AuditPermission {
+  id               String    @id @unique @default(uuid())
+  roleId           String    @map("role_id")
+  permissionId     String    @map("permission_id")
+  assignedAt       DateTime? @default(now()) @db.Timestamptz(6)
+  assignedById     Int       @map("assigned_by")
+  assignedToUserId Int       @map("assigned_to")
+  action           String
+
+  Role          Role         @relation(fields: [roleId], references: [id])
+  Permissions   Permissions? @relation(fields: [permissionsId], references: [id])
+  permissionsId String?
+
+  assignedBy User? @relation("GivenPermissions", fields: [assignedById], references: [id])
+  assignedTo User  @relation("ReceivedPermissions", fields: [assignedToUserId], references: [id])
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+  updated_at DateTime? @updatedAt
+
+  @@map("audit_permissions")
+}
+
+model RenovationToken {
+  id              String   @id @default(uuid())
+  token           String   @unique
+  userId          Int
+  expiresAt       DateTime
+  clientIpAddress String?
+  createdAt       DateTime @default(now())
+}
+
+model Setting {
+  id           String   @id @default(uuid())
+  templateName String   @unique
+  themes       String[]
+  status       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/**
+ * Translations
+ * Represents a translatate of a text or phrase into an specific language
+ * + id
+ * + ModelType?
+ * + ModelId?
+ * + ModelProp?
+ * + language
+ * + keyword
+ * + text
+ * + Created_at
+ */
+model Translations {
+  id Int @id @default(autoincrement())
+
+  modelType String? @db.VarChar(50)
+  modelId   Int?
+  modelProp String? @db.VarChar(50)
+
+  language String @db.VarChar(10)
+  keyword  String
+  text     String
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+
+  @@unique([modelType, modelId, modelProp, language, keyword])
+}
+
+/**
+ * BetTypeTemplate
+ * Represents a template for display information about an achievement in a bet type
+ * + id
+ * + name
+ * + text1
+ * + textx
+ * + text2
+ * + type1
+ * + typex
+ * + type2
+ * + time
+ * + active
+ * + Created_at
+ */
+model BetTypeTemplate {
+  id  Int     @id @default(autoincrement())
+  uid String? @unique @default(uuid()) @db.Uuid
+
+  name String @unique @db.VarChar(255)
+
+  text1 String? @db.VarChar(50)
+  textx String? @db.VarChar(50)
+  text2 String? @db.VarChar(50)
+
+  type1 String? @db.VarChar(50)
+  typex String? @db.VarChar(50)
+  type2 String? @db.VarChar(50)
+
+  time   String? @db.VarChar(100)
+  active Boolean @default(true)
+
+  betTypes BetType[]
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * BetType
+ * Represents a bet type
+ * + id
+ * + name
+ * + active
+ * + Created_at
+ */
+model BetType {
+  id  Int     @id @default(autoincrement())
+  uid String? @unique @default(uuid()) @db.Uuid
+
+  name   String  @unique @db.VarChar(255)
+  active Boolean @default(true)
+
+  betTypeTemplateId Int?
+  betTypeTemplate   BetTypeTemplate? @relation(fields: [betTypeTemplateId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * BetStatus
+ * Represents the status of a bet
+ * + pending
+ * + won
+ * + lost
+ * + cancelled
+ */
+enum betStatus {
+  Pending
+  Won
+  Lost
+  Cancelled
+}
+
+/**
+ * Bet
+ * Represents a bet in the system or App
+ * + id
+ * + uid
+ * + ticket_id
+ * + userClient_id
+ * + security_code
+ * + type
+ * + status
+ * + details
+ * + created_at
+ */
+model Bet {
+  id            Int     @id @default(autoincrement())
+  uid           String  @unique @default(uuid()) @db.Uuid
+  ticket_id     String? @unique @db.VarChar(50)
+  security_code String? @unique @db.VarChar(10)
+
+  // Many to One relation with ClientUser
+  userClient_id Int?
+  userClient    ClientUser? @relation(fields: [userClient_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  user_info String? @db.VarChar(255)
+
+  type   String    @db.VarChar(255)
+  status betStatus @default(Pending)
+
+  details Json? // Details of the bet, like odds, amount, etc.
+
+  // Relation with temporary bet when the user who bet is a ticket user
+  temporaryBet_id Int?          @unique
+  temporaryBet    TemporaryBet? @relation(fields: [temporaryBet_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * General
+ * For store global configurations
+ * + id, uid, created_at
+ * + config
+ * + setting
+ * + description
+ */
+model General {
+  id  Int    @id @default(autoincrement())
+  uid String @unique @default(uuid()) @db.Uuid
+
+  config      String  @db.VarChar(255)
+  settings    Json
+  description String? @db.VarChar(255)
+
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+/**
+ * TemporaryBet
+ * Represents a bet for a non user client in the App
+ * This bet must be confirmed and at this moment convert into a valid bet or Bet
+ * + id
+ * + uid
+ * + confirmation_code
+ * + type
+ * + details
+ * + created_at
+ * + confirmed_at
+ */
+model TemporaryBet {
+  id                Int       @id @default(autoincrement())
+  uid               String    @unique @default(uuid()) @db.Uuid
+  confirmation_code String    @unique @db.VarChar(50)
+  type              String    @db.VarChar(255)
+  details           Json // Details of the bet, like odds, amount, etc.
+  user_info         String?   @db.VarChar(255)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  confirmed_at      DateTime? @db.Timestamptz(6)
+
+  // Opposite relation with bet
+  bet Bet? // One temporary bet must be converted into a valid Bet
+
+  userClient_id Int?
+  userClient    ClientUser? @relation(fields: [userClient_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model LeagueGroupByClient {
+  id              String        @id @default(cuid())
+  name            String
+  coverImage      String?
+  leagues         String[]
+  position        Int?
+  clientProfileId Int
+  clientProfile   ClientProfile @relation(fields: [clientProfileId], references: [id])
+}
+
+model BannerByClient {
+  id         String   @id @default(cuid())
+  name       String?
+  coverImage String?
+  event      String?
+  main       Boolean  @default(false)
+  position   Int?
+  size       String?
+  url        String?
+  rotary     Boolean? @default(false)
+
+  // The banner image file
+  file   File? @relation(fields: [fileId], references: [id])
+  fileId Int?
+
+  clientProfileId Int
+  clientProfile   ClientProfile @relation(fields: [clientProfileId], references: [id])
+}
+
+/**
+ * File
+ * Represents a file
+ * This file must be stored on disk
+ */
+model File {
+  id        Int       @id @default(autoincrement())
+  uid       String    @unique @default(uuid()) @db.Uuid
+  filename  String
+  mimeType  String
+  size      Int?
+  metadata  Json?
+  url       String?
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+  User      User?     @relation(fields: [userId], references: [id])
+  userId    Int?
+
+  banners BannerByClient[]
+}

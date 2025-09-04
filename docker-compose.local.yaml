@@ -1,0 +1,336 @@
+#####
+##### THIS FILE IS FOR LOCAL ENVIROMENT WITH APP IN PRODUCTION MODE
+#####
+
+###  
+### Networks  
+###  
+### Subnet        168.81.0.0/24
+### Usable hosts  168.81.0.1 - 168.81.0.254 
+### Broadcast     168.81.0.255  
+networks:
+  sportsbook-live-backend_slnetwork:
+    external: true
+
+###
+### Servicios
+###
+### 1 - NATS (Centralizado para la comunicación entre microservicios del api)
+
+### 2 - Microservicio 1 (Monedas)
+### 3 - Microservicio 2 (Roles)
+### 4 - Microservicio 3 (Permisos)
+### 5 - Microservicio 4 (Usuarios)
+### 6 - Microservicio 5 (Login/Auth)
+### 7 - Microservicio 6 (Clientes)
+### 8 - Microservicio 7 (Historical)
+### 9 - Microservicio 8 (Eventos)
+
+### 10 - API Gateway (Expone los endpoints HTTP)
+
+### 11 - PostgreSql para la base de datos
+### 12 - Nginx para servir la app bajo el dominio xxxxxxxxxxxx
+###
+
+services:  
+
+  ###  
+  ### 1 - NATS (Centralizado para la comunicación entre microservicios del api)
+  ###  
+  api-nats-server:
+    image: 'nats:latest'
+    container_name: api-nats-server
+    restart: always
+    networks:
+      - sportsbook-live-backend_slnetwork
+    deploy:  
+      resources:  
+        limits:
+          cpus: "0.5"  
+          memory: 512M 
+
+  ###  
+  ### 2 - Microservicio 1 (Monedas)
+  ###  
+  api-coins-microservice:  
+    container_name: api-coins-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-coins
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-coins:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS  
+      - DATABASE_URL=${DATABASE_URL}
+
+  ###  
+  ### 3 - Microservicio 2 (Roles)
+  ###  
+  api-roles-microservice:  
+    container_name: api-roles-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-roles
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-roles:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS  
+      - DATABASE_URL=${DATABASE_URL}
+  
+  ###  
+  ### 4 - Microservicio 3 (Permisos)
+  ###  
+  api-permissions-microservice:  
+    container_name: api-permissions-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-permissions
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-permissions:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS  
+      - DATABASE_URL=${DATABASE_URL}
+  
+  ###  
+  ### 5 - Microservicio 4 (Usuarios)
+  ###  
+  api-users-microservice:  
+    container_name: api-users-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-users
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-users:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS  
+      - DATABASE_URL=${DATABASE_URL}
+
+  ###  
+  ### 6 - Microservicio 5 (Login/Auth)
+  ###  
+  api-login-microservice:
+    container_name: api-login-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-auth
+    restart: always
+    networks:
+      - sportsbook-live-backend_slnetwork
+    depends_on:
+      - api-nats-server
+      - api-roles-microservice
+      - api-permissions-microservice
+      - api-users-microservice
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-auth:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET}
+  
+  ###  
+  ### 7 - Microservicio 6 (Clientes)
+  ###  
+  api-clients-microservice:
+    container_name: api-clients-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-clients
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M  
+    environment:
+      - START_CMD=yarn run start-clients:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS
+      - DATABASE_URL=${DATABASE_URL}
+      - BACKEND_NATS_URL=${BACKEND_NATS_URL}  # Importante: URL interna de NATS en app backend
+  
+  ###  
+  ### 8 - Microservicio 7 (Historical)
+  ###  
+  api-historical-microservice:  
+    container_name: api-historical-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-historical
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M
+    environment:
+      - START_CMD=yarn run start-historical:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS  
+      - DATABASE_URL=${DATABASE_URL}
+
+  ###  
+  ### 9 - Microservicio 8 (Eventos)
+  ###  
+  api-events-microservice:  
+    container_name: api-events-microservice
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-events
+    restart: always
+    networks:  
+      - sportsbook-live-backend_slnetwork  
+    depends_on:  
+      - api-nats-server  
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "0.5"  
+          memory: 512M  
+    environment:
+      - START_CMD=yarn run start-events:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS
+      - BACKEND_NATS_URL=${BACKEND_NATS_URL}  # Importante: URL interna de NATS en app backend
+      - DATABASE_URL=${DATABASE_URL}
+  
+  ###  
+  ### 10 - API Gateway (Expone los endpoints HTTP)
+  ###  
+  api-gateway-app:  
+    container_name: api-gateway-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BUILD_SCRIPT: build-gw
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:  
+      sportsbook-live-backend_slnetwork:
+        ipv4_address: 168.81.0.86   # IP interna de la API Gateway
+    depends_on:  
+      - api-nats-server
+      - api-coins-microservice
+      - api-roles-microservice
+      - api-permissions-microservice
+      - api-users-microservice
+      - api-login-microservice
+      - api-clients-microservice
+      - api-historical-microservice
+      - api-events-microservice
+    deploy:  
+      resources:  
+        limits:  
+          cpus: "2"  
+          memory: 2048M
+    environment:
+      - START_CMD=yarn run start-gw:prod
+      - NATS_URL=${NATS_URL}  # Importante: URL interna de NATS
+      - BACKEND_NATS_URL=${BACKEND_NATS_URL}  # Importante: URL interna de NATS en app backend
+      - DATABASE_URL=${DATABASE_URL}
+  
+  ###  
+  ### 11 - PostgreSql para la base de datos
+  ###  
+  api-pg-database:  
+    image: postgres:latest  
+    container_name: api-pg-database
+    restart: always
+    environment:  
+        POSTGRES_DB: ${POSTGRES_DB}  
+        POSTGRES_PORT: ${POSTGRES_PORT}  
+        POSTGRES_USER: ${POSTGRES_USER}  
+        POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}  
+    volumes:  
+        - ${POSTGRESQL_DATA}/db_data/:/var/lib/postgresql/data  
+    networks:  
+        - sportsbook-live-backend_slnetwork   
+    deploy:  
+        resources:  
+            limits:  
+                cpus: "2"  
+                memory: 2048M  
+
+  ###
+  ### 12 - Nginx para servir la app bajo el dominio xxxxxxxxxxxx
+  ###
+  nginx-api:
+    image: 'nginx:latest'
+    container_name: api-webserver
+    restart: always
+    volumes:
+        - './nginx/prod/:/srv/ssl/'
+        - './nginx/prod/sportbook-live-api.conf:/etc/nginx/conf.d/default.conf'
+    depends_on:
+        - api-gateway-app
+    ports:
+        - '443:443'
+    networks:
+        - sportsbook-live-backend_slnetwork
+    deploy:
+        resources:
+            limits:
+                cpus: "1"
+                memory: 1G
